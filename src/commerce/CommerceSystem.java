@@ -5,9 +5,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Optional;
 
-import commerce.menu.Menu;
-import commerce.menu.MenuChoice;
-
 class CommerceSystem {
     private final LinkedHashMap<String, Category> categories = new LinkedHashMap<>();
 
@@ -39,16 +36,14 @@ class CommerceSystem {
     }
 
     public Menu getCategoryMenu(IO io) {
-        String header = "[카테고리 선택]\n\n";
-
-        List<MenuChoice.Choice> choices = new ArrayList<>();
+        List<IO.Choice> choices = new ArrayList<>();
         List<Category> categoryList = new ArrayList<>();
 
         // 카테고리들 추가
         int categoryIndex = 1;
 
         for (final Category category : categories.values()) {
-            choices.add(new MenuChoice.Choice(
+            choices.add(new IO.Choice(
                 category.getName(),
                 categoryIndex
             ));
@@ -57,41 +52,49 @@ class CommerceSystem {
         }
 
         // 프로그램 종료 옵션 추가
-        choices.add(new MenuChoice.Choice("종료 | 프로그램 종료", 0));
+        choices.add(new IO.Choice("종료 | 프로그램 종료", 0));
 
-        return new MenuChoice(io, header, choices) {
-            @Override
-            public Menu onUserChoice(Choice choice) {
-                if (choice.number() >= 1) {
-                    return getProductSelectionMenu(io, categoryList.get(choice.number() - 1));
-                }
+        return () -> {
+            System.out.print("[카테고리 선택]\n\n");
+
+            IO.UserInput<Integer> choice = io.getChoiceFromUser(choices);
+            if (choice.inputEnded()) {
                 return null;
             }
+            if (choice.value() >= 1) {
+                return getProductSelectionMenu(io, categoryList.get(choice.value() - 1));
+            }
+            return null;
         };
     }
 
     public Menu getProductSelectionMenu(IO io, Category category) {
-        String header = String.format("[%s 카테고리]\n\n", category.getName());
-
-        List<MenuChoice.Choice> choices = new ArrayList<>();
+        List<IO.Choice> choices = new ArrayList<>();
 
         // 상품 목록 추가
         for (int i = 0; i < category.getProductCount(); i++) {
-            choices.add(new MenuChoice.Choice(
+            choices.add(new IO.Choice(
                 category.getProductAt(i).toMenuString(),
                 i + 1
             ));
         }
 
         // 뒤로가기 추가
-        choices.add(new MenuChoice.Choice("뒤로가기", 0));
+        choices.add(new IO.Choice("뒤로가기", 0));
 
-        return new MenuChoice(io, header, choices) {
+        // lambda로 하면 this가 CommerceSystem이라고 컴파일러가 생각해서 그렇게는 못하네요...
+        return new Menu() {
             @Override
-            public Menu onUserChoice(Choice choice) {
-                if (choice.number() >= 1) {
+            public Menu show() {
+                System.out.printf("[%s 카테고리]\n\n", category.getName());
+
+                IO.UserInput<Integer> choice = io.getChoiceFromUser(choices);
+                if (choice.inputEnded()) {
+                    return null;
+                }
+                if (choice.value() >= 1) {
                     System.out.printf("선택한 상품: %s\n",
-                        category.getProductAt(choice.number() - 1).toMenuString());
+                        category.getProductAt(choice.value() - 1).toMenuString());
                     return this;
                 }
                 return getCategoryMenu(io);

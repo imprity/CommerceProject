@@ -1,6 +1,7 @@
 package commerce;
 
 import java.util.Scanner;
+import java.util.List;
 
 public class IO {
     // \n\r\u2028\u2029\u0085            - 줄바꿈 문자들 (java.util.Scanner LINE_SEPARATOR_PATTERN 에서 복붙)
@@ -39,6 +40,62 @@ public class IO {
         line = line.trim();
 
         return new UserInput<>(line, inputEnded);
+    }
+
+    public record Choice(
+        String name,
+        int number
+    ) {
+    }
+
+    // TODO : 선택지 가 없을 경우 처리
+
+    public UserInput<Integer> getChoiceFromUser(List<Choice> choices) {
+        // 선택지 출력
+        for (Choice choice : choices) {
+            System.out.printf("%s. %s\n", choice.number(), choice.name());
+        }
+        System.out.println();
+        UserInput<String> input = getLineFromUser("> ");
+
+        // 유저한테 숫자 입력을 받을려고 시도하기
+        while (true) {
+            // Input이 끝났음
+            if (input.inputEnded()) {
+                return new UserInput<>(0, true);
+            }
+
+            // 빈 입력, 다시질문
+            if (input.value().isEmpty()) {
+                input = getLineFromUser("입력이 없습니다. 다시 입력해주세요: ");
+                continue;
+            }
+
+            // 정수를 입력했는지 확인
+            if (!Util.isStringInteger(input.value())) {
+                input = getLineFromUser(String.format("%s는 숫자가 아닙니다. 다시 입력해주세요: ", input.value()));
+                continue;
+            }
+
+            int inputNumber;
+
+            // int는 -2^31 부터 2^31 + 1 까지 밖에 저장을 못함으로 체크
+            try {
+                inputNumber = Integer.parseInt(input.value());
+            } catch (NumberFormatException e) {
+                input = getLineFromUser(String.format("%s는 너무 큰 숫자 입니다. 다시 입력해주세요: ", input.value()));
+                continue;
+            }
+
+            for (final Choice choice : choices) {
+                if (choice.number() == inputNumber) {
+                    return new UserInput<>(choice.number(), false);
+                }
+            }
+
+            // 선택지에서 고른게 없으므로 다시 질문
+            input = getLineFromUser(String.format("%s는 선택지에 없습니다. 다시 입력해주세요: ", input.value()));
+        }
     }
 }
 
