@@ -1,7 +1,12 @@
+package commerce;
+
 import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Optional;
+
+import commerce.menu.Menu;
+import commerce.menu.MenuChoice;
 
 class CommerceSystem {
     private final LinkedHashMap<String, Category> categories = new LinkedHashMap<>();

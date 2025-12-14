@@ -1,6 +1,8 @@
+package commerce;
+
 import java.util.Scanner;
 
-class IO {
+public class IO {
     // \n\r\u2028\u2029\u0085            - 줄바꿈 문자들 (java.util.Scanner LINE_SEPARATOR_PATTERN 에서 복붙)
     // [^\n\r\u2028\u2029\u0085]*        - 줄바꿈 문자가 아닌 것의 연속
     // (?:\r\n|[\n\r\u2028\u2029\u0085]) - \r\n 이나 혹은 하나의 줄바꿈 문자
@@ -13,7 +15,7 @@ class IO {
 
     private final Scanner scanner = new Scanner(System.in);
 
-    record UserInput<T>(
+    public record UserInput<T>(
         T value,
         boolean inputEnded
     ) {

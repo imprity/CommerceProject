@@ -1,8 +1,13 @@
+package commerce.menu;
+
 import java.util.List;
+
+import commerce.IO;
+import commerce.Util;
 
 // TODO : 선택지 가 없을 경우 처리
 
-abstract class MenuChoice extends Menu {
+public abstract class MenuChoice extends Menu {
     public record Choice(
         String name,
         int number

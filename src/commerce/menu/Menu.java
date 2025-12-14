@@ -1,4 +1,8 @@
-abstract class Menu {
+package commerce.menu;
+
+import commerce.IO;
+
+public abstract class Menu {
     protected final IO io;
 
     protected Menu(IO io) {
