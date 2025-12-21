@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 // TODO : Category class를 private으로 변경
@@ -90,6 +91,16 @@ public class Category {
     return this.productMap.size();
   }
 
+  public Product getProductAt(int at) {
+    ensureListValid();
+
+    return this.productList.get(at);
+  }
+
+  public Optional<Product> getProductWithUUID(UUID uuid) {
+    return Optional.ofNullable(productMap.get(uuid));
+  }
+
   private void ensureListValid() {
     if (this.productList == null) {
       this.productList = new ArrayList<>();
@@ -103,12 +114,6 @@ public class Category {
       productList.sort((a, b) -> a.name().compareTo(b.name()));
       isProductListValid = true;
     }
-  }
-
-  public Product getProductAt(int at) {
-    ensureListValid();
-
-    return this.productList.get(at);
   }
 
   private Product cloneProductWithNewID(Product p) {

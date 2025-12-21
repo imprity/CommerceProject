@@ -2,20 +2,19 @@ package commerce;
 
 import commerce.menus.LoginMenu;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public class CommerceSystem {
   private final LinkedHashMap<String, Category> categories = new LinkedHashMap<>();
 
   private final Map<String, Customer> customers = new HashMap<>();
-  private final Map<String, Map<UUID, ShoppingCartEntry>> customerCarts = new HashMap<>();
+  private final Map<String, ShoppingCart> customerCarts = new HashMap<>();
 
   public CommerceSystem() {}
 
@@ -34,13 +33,37 @@ public class CommerceSystem {
   }
 
   public List<Category> getCategories() {
-    List<Category> categoryList = new ArrayList<>(categories.values());
-
-    return categoryList;
+    return new ArrayList<>(categories.values());
   }
 
   public Optional<Category> getCategoryByName(String name) {
     return Optional.ofNullable(categories.get(name));
+  }
+
+  // =========================
+  // Product
+  // =========================
+
+  public boolean doesProductExist(UUID uuid) {
+    boolean exists = false;
+    for (final Category c : categories.values()) {
+      if (c.doesProductExist(uuid)) {
+        exists = true;
+        break;
+      }
+    }
+    return exists;
+  }
+
+  public Optional<Product> getProductWithUUID(UUID productUUID) {
+    for (Category c : categories.values()) {
+      Optional<Product> p = c.getProductWithUUID(productUUID);
+      if (p.isPresent()) {
+        return p;
+      }
+    }
+
+    return Optional.empty();
   }
 
   // =========================
@@ -58,17 +81,6 @@ public class CommerceSystem {
   // =========================
   // Business Logic
   // =========================
-
-  public boolean doesProductExist(UUID uuid) {
-    boolean exists = false;
-    for (final Category c : categories.values()) {
-      if (c.doesProductExist(uuid)) {
-        exists = true;
-        break;
-      }
-    }
-    return exists;
-  }
 
   // STUDY :
   //
@@ -145,37 +157,58 @@ public class CommerceSystem {
     // }
 
     // 실제로 쇼핑카트에 상품을 추가
-    Map<UUID, ShoppingCartEntry> cart = customerCarts.get(customer.getId());
+    ShoppingCart cart = customerCarts.get(customer.getId());
 
     if (cart == null) {
-      cart = new HashMap<>();
+      cart = new ShoppingCart();
       customerCarts.put(customer.getId(), cart);
     }
 
-    ShoppingCartEntry entry = cart.get(product.uuid());
-
-    if (entry == null) {
-      entry = new ShoppingCartEntry(customer, product, orderAmount);
-    } else {
-      entry = new ShoppingCartEntry(customer, product, entry.orderAmount() + orderAmount);
-    }
-
-    cart.put(product.uuid(), entry);
+    cart.putProduct(product, orderAmount);
   }
 
   public void handlePurchase(Product product, Customer customer) {
     System.out.println("TODO: handle purchase");
   }
 
-  public Collection<ShoppingCartEntry> getCustomerShoppingCart(Customer customer) {
-    Map<UUID, ShoppingCartEntry> cart = customerCarts.get(customer.getId());
+  /**
+   * 고객의 장바구니 목록을 반환합니다.
+   *
+   * <p>반환된 리스트엔 지금은 존재하지 않는 상품도 포함 되 있을 수 있습니다.
+   *
+   * <p>이는 프론트엔드 쪽이 존재하지 않는 상품이 있을경우 어떻게 처리할지 더 잘 알거라 생각하기 때문입니다.
+   *
+   * @param customer 고객
+   * @return 상품 목록
+   */
+  public List<ShoppingCartEntry> getCustomerShoppingCart(Customer customer) {
+    ShoppingCart cart = customerCarts.get(customer.getId());
 
     if (cart == null) {
-      cart = new HashMap<>();
+      cart = new ShoppingCart();
       customerCarts.put(customer.getId(), cart);
     }
 
-    return Collections.unmodifiableCollection(cart.values());
+    return cart.getEntries().stream()
+        .sorted(
+            (a, b) -> {
+              Optional<Product> ap = getProductWithUUID(a.productUUID());
+              Optional<Product> bp = getProductWithUUID(b.productUUID());
+              if (ap.isEmpty() && bp.isEmpty()) {
+                return 0;
+              }
+
+              if (ap.isEmpty()) {
+                return 1; // b 가 먼저
+              }
+
+              if (bp.isEmpty()) {
+                return -1; // a 가 먼저
+              }
+
+              return ap.get().name().compareTo(bp.get().name());
+            })
+        .collect(Collectors.toList());
   }
 
   public void start() {

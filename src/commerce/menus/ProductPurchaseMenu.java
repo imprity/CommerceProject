@@ -63,9 +63,15 @@ public class ProductPurchaseMenu implements Menu {
       }
 
       // TESTTESTTESTTESTTESTTESTTESTTEST
+      System.out.println();
       for (final ShoppingCartEntry entry : cs.getCustomerShoppingCart(customer)) {
-        System.out.println(entry);
+        System.out.println(
+            cs.getProductWithUUID(entry.productUUID()).orElse(Product.NONE).toMenuString()
+                + " "
+                + entry.orderAmount()
+                + "개");
       }
+      System.out.println();
       // TESTTESTTESTTESTTESTTESTTESTTEST
 
       return this;

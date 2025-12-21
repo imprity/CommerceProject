@@ -1,3 +1,5 @@
 package commerce;
 
-public record ShoppingCartEntry(Customer customer, Product product, long orderAmount) {}
+import java.util.UUID;
+
+public record ShoppingCartEntry(UUID productUUID, long orderAmount) {}
