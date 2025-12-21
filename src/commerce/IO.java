@@ -1,5 +1,6 @@
 package commerce;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 
@@ -40,11 +41,11 @@ public class IO {
     return new UserInput<>(line, inputEnded);
   }
 
-  public record Choice(String name, int number) {}
+  public record Choice(String name, int number, Object data) {}
 
   // TODO : 선택지 가 없을 경우 처리
 
-  public UserInput<Integer> getChoiceFromUser(List<Choice> choices) {
+  public UserInput<Choice> getChoiceFromUser(List<Choice> choices) {
     // 선택지 출력
     for (Choice choice : choices) {
       System.out.printf("%s. %s\n", choice.number(), choice.name());
@@ -56,7 +57,7 @@ public class IO {
     while (true) {
       // Input이 끝났음
       if (input.inputEnded()) {
-        return new UserInput<>(0, true);
+        return new UserInput<>(null, true);
       }
 
       // 빈 입력, 다시질문
@@ -83,12 +84,26 @@ public class IO {
 
       for (final Choice choice : choices) {
         if (choice.number() == inputNumber) {
-          return new UserInput<>(choice.number(), false);
+          return new UserInput<>(choice, false);
         }
       }
 
       // 선택지에서 고른게 없으므로 다시 질문
       input = getLineFromUser(String.format("%s는 선택지에 없습니다. 다시 입력해주세요: ", input.value()));
     }
+  }
+
+  public UserInput<Boolean> getYesOrNoFromUser(String yes, String no) {
+    UserInput<Choice> input =
+        getChoiceFromUser(Arrays.asList(new Choice(yes, 1, null), new Choice(no, 2, null)));
+    if (input.inputEnded()) {
+      return new UserInput<>(false, true);
+    }
+
+    if (input.value().number() == 1) {
+      return new UserInput<>(true, false);
+    }
+
+    return new UserInput<>(false, false);
   }
 }
