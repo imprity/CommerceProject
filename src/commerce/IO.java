@@ -41,23 +41,13 @@ public class IO {
     return new UserInput<>(line, inputEnded);
   }
 
-  public record Choice(String name, int number, Object data) {}
+  private UserInput<Long> getLongOrIntFromUser(String question, boolean getInt) {
+    UserInput<String> input = getLineFromUser(question);
 
-  // TODO : 선택지 가 없을 경우 처리
-
-  public UserInput<Choice> getChoiceFromUser(List<Choice> choices) {
-    // 선택지 출력
-    for (Choice choice : choices) {
-      System.out.printf("%s. %s\n", choice.number(), choice.name());
-    }
-    System.out.println();
-    UserInput<String> input = getLineFromUser("> ");
-
-    // 유저한테 숫자 입력을 받을려고 시도하기
     while (true) {
       // Input이 끝났음
       if (input.inputEnded()) {
-        return new UserInput<>(null, true);
+        return new UserInput<>(0L, true);
       }
 
       // 빈 입력, 다시질문
@@ -72,24 +62,73 @@ public class IO {
         continue;
       }
 
-      int inputNumber;
+      long longNumber = 0;
+      int intNumber = 0;
 
-      // int는 -2^31 부터 2^31 + 1 까지 밖에 저장을 못함으로 체크
-      try {
-        inputNumber = Integer.parseInt(input.value());
-      } catch (NumberFormatException e) {
-        input = getLineFromUser(String.format("%s는 너무 큰 숫자 입니다. 다시 입력해주세요: ", input.value()));
-        continue;
+      if (getInt) {
+        // int는 -2^31 부터 2^31 - 1 까지 밖에 저장을 못함으로 체크
+        try {
+          intNumber = Integer.parseInt(input.value());
+        } catch (NumberFormatException e) {
+          input = getLineFromUser(String.format("%s는 너무 큰 숫자 입니다. 다시 입력해주세요: ", input.value()));
+          continue;
+        }
+      } else {
+        // long은 -2^63 부터 2^63 - 1 까지 밖에 저장을 못함으로 체크
+        try {
+          longNumber = Long.parseLong(input.value());
+        } catch (NumberFormatException e) {
+          input = getLineFromUser(String.format("%s는 너무 큰 숫자 입니다. 다시 입력해주세요: ", input.value()));
+          continue;
+        }
+      }
+
+      if (getInt) {
+        return new UserInput<>((long) intNumber, false);
+      } else {
+        return new UserInput<>(longNumber, false);
+      }
+    }
+  }
+
+  public UserInput<Integer> getIntFromUser(String question) {
+    UserInput<Long> input = getLongOrIntFromUser(question, true);
+    if (input.inputEnded()) {
+      return new UserInput<>(0, true);
+    }
+    return new UserInput<>(input.value().intValue(), false);
+  }
+
+  public UserInput<Long> getLongFromUser(String question) {
+    return getLongOrIntFromUser(question, false);
+  }
+
+  public record Choice(String name, int number, Object data) {}
+
+  // TODO : 선택지 가 없을 경우 처리
+
+  public UserInput<Choice> getChoiceFromUser(List<Choice> choices) {
+    // 선택지 출력
+    for (Choice choice : choices) {
+      System.out.printf("%s. %s\n", choice.number(), choice.name());
+    }
+    System.out.println();
+    UserInput<Long> input = getLongFromUser("> ");
+
+    // 유저한테 숫자 입력을 받을려고 시도하기
+    while (true) {
+      if (input.inputEnded()) {
+        return new UserInput<>(null, true);
       }
 
       for (final Choice choice : choices) {
-        if (choice.number() == inputNumber) {
+        if (choice.number() == input.value()) {
           return new UserInput<>(choice, false);
         }
       }
 
       // 선택지에서 고른게 없으므로 다시 질문
-      input = getLineFromUser(String.format("%s는 선택지에 없습니다. 다시 입력해주세요: ", input.value()));
+      input = getLongFromUser(String.format("%s는 선택지에 없습니다. 다시 입력해주세요: ", input.value()));
     }
   }
 
