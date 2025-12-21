@@ -71,7 +71,7 @@ public class CommerceSystem {
   // =========================
 
   public void addCustomer(Customer customer) {
-    customers.put(customer.getId(), customer);
+    customers.put(customer.id(), customer);
   }
 
   public Optional<Customer> getCustomerWithID(String id) {
@@ -157,11 +157,11 @@ public class CommerceSystem {
     // }
 
     // 실제로 쇼핑카트에 상품을 추가
-    ShoppingCart cart = customerCarts.get(customer.getId());
+    ShoppingCart cart = customerCarts.get(customer.id());
 
     if (cart == null) {
       cart = new ShoppingCart();
-      customerCarts.put(customer.getId(), cart);
+      customerCarts.put(customer.id(), cart);
     }
 
     cart.putProduct(product, orderAmount);
@@ -182,11 +182,11 @@ public class CommerceSystem {
    * @return 상품 목록
    */
   public List<ShoppingCartEntry> getCustomerShoppingCart(Customer customer) {
-    ShoppingCart cart = customerCarts.get(customer.getId());
+    ShoppingCart cart = customerCarts.get(customer.id());
 
     if (cart == null) {
       cart = new ShoppingCart();
-      customerCarts.put(customer.getId(), cart);
+      customerCarts.put(customer.id(), cart);
     }
 
     return cart.getEntries().stream()

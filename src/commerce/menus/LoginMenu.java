@@ -48,7 +48,7 @@ public class LoginMenu implements Menu {
 
       if (customer.isPresent()) {
         // 유저가 로그인 성공 했을 경우 메인 메뉴로 넘어감
-        System.out.printf("\n[ 환영합니다 %s님! ]\n\n", customer.get().getName());
+        System.out.printf("\n[ 환영합니다 %s님! ]\n\n", customer.get().name());
         return new MainMenu(customer.get());
       } else {
         // 실패시 다시 첨부터
