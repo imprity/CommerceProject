@@ -305,19 +305,17 @@ public class CommerceSystem {
 
   public void canDeleteProductFromCart(UUID productUUID, Customer customer)
       throws ProductCustomerException {
-    checkProductExist(productUUID, customer);
     checkCustomerExist(productUUID, customer);
-    checkProductInCart(productUUID, customer);
   }
 
-  public void deleteProductFromCart(UUID productUUID, Customer customer)
+  public boolean deleteProductFromCart(UUID productUUID, Customer customer)
       throws ProductCustomerException {
     // 체크
     canDeleteProductFromCart(productUUID, customer);
 
     ShoppingCart cart = ensureCustomerCart(customer);
 
-    cart.deleteEntry(productUUID);
+    return cart.deleteEntry(productUUID);
   }
 
   public void canClearShoppingCart(Customer customer) throws ProductCustomerException {
