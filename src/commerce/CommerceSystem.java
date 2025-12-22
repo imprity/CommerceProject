@@ -326,8 +326,40 @@ public class CommerceSystem {
     cart.clear();
   }
 
-  public void handlePurchase(Product product, Customer customer) {
-    System.out.println("TODO: handle purchase");
+  public void canPurchaseProduct(Product product, Customer customer, long orderAmount)
+      throws ProductCustomerException {
+
+    // 주문 수량이 0미만일 경우 에러를 돌려주기
+    if (orderAmount <= 0) {
+      throw new ProductCustomerException(
+          "주문 수량은 0보다 커야 합니다.",
+          product,
+          customer,
+          ProductCustomerException.Reason.INVALID_ORDER_AMOUNT);
+    }
+
+    checkProductExist(product, customer);
+    checkCustomerExist(product, customer);
+    checkProductOutOfStock(product, customer);
+    checkOrderExceedsStock(product, customer, orderAmount, true);
+  }
+
+  public void purchaseProduct(Product product, Customer customer, long orderAmount)
+      throws ProductCustomerException {
+    // 체크
+    canPurchaseProduct(product, customer, orderAmount);
+
+    // 상품 재고 수량 수정
+    for (Category c : categories.values()) {
+      c.updateProduct(
+          product.uuid(),
+          new Product(
+              product.uuid(),
+              product.name(),
+              product.price(),
+              product.description(),
+              product.inStock() - orderAmount));
+    }
   }
 
   /**
