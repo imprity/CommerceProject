@@ -348,7 +348,7 @@ public class CommerceSystem {
     checkProductExist(productUUID, customer);
     checkCustomerExist(productUUID, customer);
     checkProductOutOfStock(productUUID, customer);
-    checkOrderExceedsStock(productUUID, customer, orderAmount, true);
+    checkOrderExceedsStock(productUUID, customer, orderAmount, false);
   }
 
   public void purchaseProduct(UUID productUUID, Customer customer, long orderAmount)

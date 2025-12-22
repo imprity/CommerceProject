@@ -19,6 +19,10 @@ public class ShoppingCartMenu implements Menu {
     this.prevMenu = prevMenu;
   }
 
+  private static record ProductAndEntry(Product product, ShoppingCartEntry entry) {}
+
+  private List<ProductAndEntry> cartEntries;
+
   @Override
   public Menu show(CommerceSystem cs, IO io) {
     if (checkIfCartIsEmpty(cs)) {
@@ -28,16 +32,48 @@ public class ShoppingCartMenu implements Menu {
 
     System.out.printf("\n[ %s님의 장바구니 ]\n\n", customer.name());
 
-    for (final ShoppingCartEntry entry : cs.getCustomerShoppingCart(customer)) {
-      Optional<Product> p = cs.getProductWithUUID(entry.productUUID());
+    // cartEntries 업데이트
+    {
+      // 존재하지 않는 상품을 필터
+      cartEntries = new ArrayList<>();
+      long missingProduct = 0;
 
-      // 혹시 모르니까 존재하지 않는 상품과 재고가 0인 품목 제외
-      // NOTE : 이게 프론트엔드 이렇게 맘대로 정하는게 맞나?
-      if (p.isPresent() && p.get().inStock() > 0) {
-        System.out.printf(p.get().toMenuStringNoStock() + " | %s개\n", entry.orderAmount());
+      for (final ShoppingCartEntry entry : cs.getCustomerShoppingCart(customer)) {
+        Optional<Product> p = cs.getProductWithUUID(entry.productUUID());
+
+        if (p.isPresent()) {
+          cartEntries.add(new ProductAndEntry(p.get(), entry));
+        } else {
+          missingProduct++;
+
+          try {
+            cs.deleteProductFromCart(entry.productUUID(), customer);
+          } catch (CommerceSystem.ProductCustomerException e) {
+            // 딱히 우리가 할수 있는게 없음으로 skip
+          }
+        }
+      }
+
+      // 슬프게도 이미 지워진 상품에 대한 정보를 다시 얻는 방법은 없습니다.
+      // 그러므로 유저한테 그냥 몇개 상품이 존재하지 않는지 알려주기.
+      if (missingProduct > 0) {
+        System.out.printf("죄송합니다, 장바구니 상품 %s개가 더이상 존재하지 않습니다\n\n", missingProduct);
       }
     }
-    System.out.println();
+
+    // 장바구니 출력
+    {
+      long totalPrice = 0;
+
+      for (final ProductAndEntry entry : cartEntries) {
+        System.out.println(formatEntry(entry));
+
+        totalPrice += entry.product().price() * entry.entry().orderAmount();
+      }
+      System.out.println();
+      System.out.printf("총 가격: %s\n", totalPrice);
+      System.out.println();
+    }
 
     class DeleteShoppingCart {}
     class ChangeOrderAmount {}
@@ -177,35 +213,60 @@ public class ShoppingCartMenu implements Menu {
     if (yesOrNo.value()) {
       boolean hadError = false;
 
-      // 실제 구매 진행
-      for (final ShoppingCartEntry entry : cs.getCustomerShoppingCart(customer)) {
-        Optional<Product> p = cs.getProductWithUUID(entry.productUUID());
+      List<Product> successProducts = new ArrayList<Product>();
+      List<Product> failedProducts = new ArrayList<Product>();
 
-        // 혹시 모르니까 존재하지 않는 상품과 재고가 0인 품목 제외
-        // NOTE : 이게 프론트엔드 이렇게 맘대로 정하는게 맞나?
-        if (p.isPresent() && p.get().inStock() > 0) {
-          try {
-            cs.purchaseProduct(p.get().uuid(), customer, entry.orderAmount());
-          } catch (CommerceSystem.ProductCustomerException e) {
-            System.out.printf("\"%s\" 상품 구매에 실패했습니다. %s\n", p.get().name(), e.getMessage());
-            hadError = true;
+      for (final ProductAndEntry entry : cartEntries) {
+        try {
+          cs.purchaseProduct(entry.product().uuid(), customer, entry.entry().orderAmount());
+          successProducts.add(entry.product());
+        } catch (CommerceSystem.ProductCustomerException e) {
+          System.out.printf("\"%s\" 상품 구매에 실패했습니다. %s\n", entry.product().name(), e.getMessage());
+          failedProducts.add(entry.product());
+          hadError = true;
+        }
+      }
+
+      // 구매 실패한 상품들을 장바구니에서 삭제
+      if (!failedProducts.isEmpty()) {
+        System.out.println("구매 실패한 목록을 장바구니에서 삭제하시겠습니까까?\n");
+
+        yesOrNo = io.getYesOrNoFromUser("네", "아니요");
+        if (yesOrNo.inputEnded()) {
+          return null;
+        }
+
+        if (yesOrNo.value()) {
+          for (final Product p : failedProducts) {
+            try {
+              cs.deleteProductFromCart(p.uuid(), customer);
+            } catch (CommerceSystem.ProductCustomerException e) {
+              System.out.println(e.getMessage());
+              hadError = true;
+            }
           }
         }
       }
 
-      // 쇼핑카트 비우기
-      try {
-        cs.clearShoppingCart(customer);
-      } catch (CommerceSystem.ProductCustomerException e) {
-        System.out.printf("장바구니를 비우는데 실패했습니다. %s\n", e.getMessage());
-        hadError = true;
+      // 구매 성공한 상품들을 장바구니에서 삭제
+      for (final Product p : successProducts) {
+        try {
+          cs.deleteProductFromCart(p.uuid(), customer);
+        } catch (CommerceSystem.ProductCustomerException e) {
+          System.out.println(e.getMessage());
+          hadError = true;
+        }
       }
 
       if (!hadError) {
         System.out.println("장바구니 품목을 성공적으로 구매했습니다.");
       }
 
-      return prevMenu;
+      if (checkIfCartIsEmpty(cs)) {
+        return prevMenu;
+      } else {
+        return this;
+      }
     } else {
       return this;
     }
@@ -216,20 +277,10 @@ public class ShoppingCartMenu implements Menu {
 
     int menuIndex = 1;
 
-    for (final ShoppingCartEntry entry : cs.getCustomerShoppingCart(customer)) {
-      Optional<Product> p = cs.getProductWithUUID(entry.productUUID());
+    for (final ProductAndEntry entry : cartEntries) {
+      choices.add(new IO.Choice(formatEntry(entry), menuIndex, entry.product()));
 
-      // 혹시 모르니까 존재하지 않는 상품과 재고가 0인 품목 제외
-      // NOTE : 이게 프론트엔드 이렇게 맘대로 정하는게 맞나?
-      if (p.isPresent() && p.get().inStock() > 0) {
-        choices.add(
-            new IO.Choice(
-                String.format(p.get().toMenuStringNoStock() + " | %s개", entry.orderAmount()),
-                menuIndex,
-                p.get()));
-
-        menuIndex++;
-      }
+      menuIndex++;
     }
 
     choices.add(new IO.Choice("취소", 0, null));
@@ -238,16 +289,13 @@ public class ShoppingCartMenu implements Menu {
   }
 
   private boolean checkIfCartIsEmpty(CommerceSystem cs) {
-    for (final ShoppingCartEntry entry : cs.getCustomerShoppingCart(customer)) {
-      Optional<Product> p = cs.getProductWithUUID(entry.productUUID());
+    return cs.getCustomerShoppingCart(customer).isEmpty();
+  }
 
-      // 혹시 모르니까 존재하지 않는 상품과 재고가 0인 품목 제외
-      // NOTE : 이게 프론트엔드 이렇게 맘대로 정하는게 맞나?
-      if (p.isPresent() && p.get().inStock() > 0) {
-        return false;
-      }
-    }
+  private String formatEntry(ProductAndEntry entry) {
+    long entryPrice = entry.product().price() * entry.entry().orderAmount();
 
-    return true;
+    return entry.product().toMenuStringNoStock()
+        + String.format(" | %s개 | %s원", entry.entry().orderAmount(), entryPrice);
   }
 }

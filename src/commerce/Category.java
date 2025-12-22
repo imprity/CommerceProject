@@ -78,7 +78,10 @@ public class Category {
       return false;
     }
     isProductListValid = false;
-    productMap.put(uuid, cloneProductWithNewID(product));
+    productMap.put(
+        uuid,
+        new Product(
+            uuid, product.name(), product.price(), product.description(), product.inStock()));
     return true;
   }
 
