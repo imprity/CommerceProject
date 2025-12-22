@@ -105,7 +105,7 @@ public class ShoppingCartMenu implements Menu {
       }
 
       try {
-        cs.changeCartOrderAmount(p, customer, newAmount.value());
+        cs.changeCartOrderAmount(p.uuid(), customer, newAmount.value());
         System.out.printf("\"%s\" 상품 주문 수량을 성공적으로 변경했습니다..\n", p.name());
         return this;
       } catch (CommerceSystem.ProductCustomerException e) {
@@ -153,7 +153,7 @@ public class ShoppingCartMenu implements Menu {
 
     if (input.value().data() instanceof Product p) {
       try {
-        cs.deleteProductFromCart(p, customer);
+        cs.deleteProductFromCart(p.uuid(), customer);
         System.out.printf("\"%s\" 상품이 성공적으로 장바구니에서 제거되었습니다.\n", p.name());
         return this;
       } catch (CommerceSystem.ProductCustomerException e) {
@@ -185,7 +185,7 @@ public class ShoppingCartMenu implements Menu {
         // NOTE : 이게 프론트엔드 이렇게 맘대로 정하는게 맞나?
         if (p.isPresent() && p.get().inStock() > 0) {
           try {
-            cs.purchaseProduct(p.get(), customer, entry.orderAmount());
+            cs.purchaseProduct(p.get().uuid(), customer, entry.orderAmount());
           } catch (CommerceSystem.ProductCustomerException e) {
             System.out.printf("\"%s\" 상품 구매에 실패했습니다. %s\n", p.get().name(), e.getMessage());
             hadError = true;

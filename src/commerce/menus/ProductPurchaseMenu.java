@@ -73,7 +73,7 @@ public class ProductPurchaseMenu implements Menu {
 
     // 장바구니에 물품을 넣는게 가능은 한지 체크
     try {
-      cs.canAddProductToCustomerCart(product, customer, 1);
+      cs.canAddProductToCustomerCart(product.uuid(), customer, 1);
     } catch (CommerceSystem.ProductCustomerException e) {
       System.out.println(e.getMessage());
       return this;
@@ -86,7 +86,7 @@ public class ProductPurchaseMenu implements Menu {
 
     // 주문 수량이 바뀔 시 또 따른 에러가 날 수 있음으로 핸들
     try {
-      cs.canAddProductToCustomerCart(product, customer, orderAmount.value());
+      cs.canAddProductToCustomerCart(product.uuid(), customer, orderAmount.value());
     } catch (CommerceSystem.ProductCustomerException e) {
       System.out.println(e.getMessage());
       return this;
@@ -94,7 +94,7 @@ public class ProductPurchaseMenu implements Menu {
 
     // 실제로 장바구니에 추가
     try {
-      cs.addProductToCustomerCart(product, customer, orderAmount.value());
+      cs.addProductToCustomerCart(product.uuid(), customer, orderAmount.value());
     } catch (CommerceSystem.ProductCustomerException e) {
       // ...저 위 뻘짓을 했는데도 에러가 났을경우 처리
       System.out.println(e.getMessage());
