@@ -19,21 +19,20 @@ public class MainMenu implements Menu {
   public Menu show(CommerceSystem cs, IO io) {
     List<IO.Choice> choices = new ArrayList<>();
 
-    int categoryStart;
-    int categoryEnd;
-
     List<Category> categories = cs.getCategories();
 
-    // TODO: category 가 없을 경우 처리
     int menuIndex = 1;
 
+    // TODO: category 가 없을 경우 처리
     for (final Category category : categories) {
       choices.add(new IO.Choice(category.getName(), menuIndex, category));
       menuIndex++;
     }
 
+    class GoToShoppingCart {}
+    choices.add(new IO.Choice("장바구니 관리", menuIndex, new GoToShoppingCart()));
+    menuIndex++;
     // TODO: 어드민을 위한 액션 추가
-    // TODO: 사용자를 위한 액션 추가
 
     // 프로그램 종료 옵션 추가
     choices.add(new IO.Choice("로그아웃", 0, null));
@@ -50,6 +49,10 @@ public class MainMenu implements Menu {
     // STUDY: typescript랑은 다르게 java는 이런식으로 캐스팅을 해줘야 합니다.
     if (input.value().data() instanceof Category c) {
       return new ProductPurchaseMenu(customer, c, this);
+    }
+
+    if (input.value().data() instanceof GoToShoppingCart) {
+      return new ShoppingCartMenu(customer, this);
     }
 
     assert false; // UNREACHABLE

@@ -106,6 +106,7 @@ public class IO {
   public record Choice(String name, int number, Object data) {}
 
   // TODO : 선택지 가 없을 경우 처리
+  // TODO : 선택지 위에 헤더 추가 기능 구현
 
   public UserInput<Choice> getChoiceFromUser(List<Choice> choices) {
     // 선택지 출력

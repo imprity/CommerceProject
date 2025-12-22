@@ -78,6 +78,10 @@ public class CommerceSystem {
     return Optional.ofNullable(this.customers.get(id));
   }
 
+  public boolean doesCustomerExit(Customer customer) {
+    return customers.containsKey(customer.id());
+  }
+
   // =========================
   // Business Logic
   // =========================
@@ -88,83 +92,293 @@ public class CommerceSystem {
   // https://soft.plusblog.co.kr/76
   //
   // ... 네 저는 이게 직렬화가 절대 안될거라 생각합니다.
+
+  // TODO : 현제 대부분의 에러는 유저와 상품 정보가 둘다 필요합니다.
+  // 하지만 꼭 그렇지 않은 경우도 있습니다.
+  // 예를 들어 상품이 존재하지 않다거나,
+  // 아니면 고객이 존재하않다거나.
+  //
+  // 이런 경우를 위한 에러를 따로 만들어야 하는데.... 나중에 (규모가 이거보다 5배 늘어나면)
   @SuppressWarnings("serial")
   public static class ProductCustomerException extends Exception {
-    public enum Cause {
+    public enum Reason {
       OUT_OF_STOCK(),
       ORDER_EXCEEDS_STOCK(),
-      UNKNOWN_PRODUCT()
+      INVALID_ORDER_AMOUNT(),
+      NO_PRODUCT_IN_CART(),
+      UNKNOWN_PRODUCT(),
+      UNKNOWN_CUSTOMER()
     }
 
     private final Product product;
     private final Customer customer;
 
-    private final ProductCustomerException.Cause cause;
+    private final ProductCustomerException.Reason reason;
 
     public ProductCustomerException(
-        String msg, Product product, Customer customer, ProductCustomerException.Cause cause) {
+        String msg, Product product, Customer customer, ProductCustomerException.Reason reason) {
       super(msg);
 
       this.product = product;
       this.customer = customer;
 
-      this.cause = cause;
+      this.reason = reason;
     }
+
+    public Product getProduct() {
+      return this.product;
+    }
+
+    public Customer getCustomer() {
+      return this.customer;
+    }
+
+    public ProductCustomerException.Reason getReason() {
+      return this.reason;
+    }
+  }
+
+  // TODO: 이 체크문에서 에러를 던지기 보다는 에러를 돌려주는게 맞는다 생각했는데,
+  // 다시 생각해 보니 throw하는게 맞습니다... throw 하는 것으로 변경
+
+  private ProductCustomerException checkProductExist(Product product, Customer customer) {
+    if (!this.doesProductExist(product.uuid())) {
+      return new ProductCustomerException(
+          String.format("상품 \"%s\"은 존재하지 않습니다.", product.name()),
+          product,
+          customer,
+          ProductCustomerException.Reason.UNKNOWN_PRODUCT);
+    }
+    return null;
+  }
+
+  private ProductCustomerException checkCustomerExist(Product product, Customer customer) {
+    if (!this.doesCustomerExit(customer)) {
+      return new ProductCustomerException(
+          String.format("ID \"%s\"의 고객님은 존재하지 않습니다.", customer.id()),
+          product,
+          customer,
+          ProductCustomerException.Reason.UNKNOWN_CUSTOMER);
+    }
+    return null;
+  }
+
+  private ProductCustomerException checkProductOutOfStock(Product product, Customer customer) {
+    if (product.inStock() <= 0) {
+      return new ProductCustomerException(
+          String.format("\"%s\" 상품 재고가 다 떨어졌습니다.", product.name()),
+          product,
+          customer,
+          ProductCustomerException.Reason.OUT_OF_STOCK);
+    }
+    return null;
+  }
+
+  private ProductCustomerException checkOrderExceedsStock(
+      Product product, Customer customer, long orderAmount, boolean addShoppingCartAmount) {
+
+    if (addShoppingCartAmount) {
+      // 주문 수량에 쇼핑카트에 이미 담긴 수량이 있으면 더하기
+      ShoppingCart cart = customerCarts.get(customer.id());
+      if (cart != null) {
+        Optional<ShoppingCartEntry> entry = cart.getEntryForProduct(product);
+        if (entry.isPresent()) {
+          orderAmount += entry.get().orderAmount();
+        }
+      }
+    }
+
+    if (product.inStock() < orderAmount) {
+      return new ProductCustomerException(
+          String.format("주문 수량이 \"%s\" 상품 재고보다 더 큽니다.", product.name()),
+          product,
+          customer,
+          ProductCustomerException.Reason.ORDER_EXCEEDS_STOCK);
+    }
+    return null;
+  }
+
+  private ProductCustomerException checkProductInCart(Product product, Customer customer) {
+    final ProductCustomerException toReturn =
+        new ProductCustomerException(
+            String.format("\"%s\" 상품이 %s님 쇼핑카트에 없습니다.", product.name(), customer.name()),
+            product,
+            customer,
+            ProductCustomerException.Reason.NO_PRODUCT_IN_CART);
+
+    ShoppingCart cart = customerCarts.get(customer.id());
+    if (cart == null) {
+      return toReturn;
+    }
+
+    if (!cart.doesProductExist(product)) {
+      return toReturn;
+    }
+
+    return null;
+  }
+
+  /**
+   * 고객 장바구니에 상품을 추가 할 수 있는지 체크합니다. 문제 없으면 null을, 문제가 있다면 그에 관한 에러를 반환합니다.
+   *
+   * @param product 상품
+   * @param customer 장바구니의 주인 고객
+   * @param orderAmount 장바구니에 담을 수량
+   * @return 문제가 없을 경우 null, 있을 경우 그에 관한 에러
+   */
+  public ProductCustomerException canAddProductToCustomerCart(
+      Product product, Customer customer, long orderAmount) {
+
+    // 주문 수량이 0이하일 경우 에러를 돌려주기
+    if (orderAmount <= 0) {
+      return new ProductCustomerException(
+          "주문 수량은 0보다 커야 합니다.",
+          product,
+          customer,
+          ProductCustomerException.Reason.INVALID_ORDER_AMOUNT);
+    }
+
+    ProductCustomerException e;
+
+    if ((e = checkProductExist(product, customer)) != null) {
+      return e;
+    }
+    if ((e = checkCustomerExist(product, customer)) != null) {
+      return e;
+    }
+    if ((e = checkProductOutOfStock(product, customer)) != null) {
+      return e;
+    }
+    if ((e = checkOrderExceedsStock(product, customer, orderAmount, true)) != null) {
+      return e;
+    }
+
+    return null;
   }
 
   public void addProductToCustomerCart(Product product, Customer customer, long orderAmount)
       throws ProductCustomerException {
 
-    // 상품이 존재하는지 체크
-    if (!this.doesProductExist(product.uuid())) {
-      throw new ProductCustomerException(
-          String.format("상품 \"%s\"은 존재하지 않습니다", product.name()),
-          product,
-          customer,
-          ProductCustomerException.Cause.UNKNOWN_PRODUCT);
+    // 체크
+    ProductCustomerException e = canAddProductToCustomerCart(product, customer, orderAmount);
+    if (e != null) {
+      throw e;
     }
-
-    // 상품 재고가 다 떨어졌는지 체크
-    if (product.inStock() <= 0) {
-      throw new ProductCustomerException(
-          String.format("\"%s\" 상품 재고가 다 떨어졌습니다.", product.name()),
-          product,
-          customer,
-          ProductCustomerException.Cause.OUT_OF_STOCK);
-    }
-
-    // 주문 수량이 상품 재고보다 더 많은지 체크
-    if (product.inStock() < orderAmount) {
-      throw new ProductCustomerException(
-          String.format("주문 수량이 \"%s\" 상품 재고보다 더 큽니다.", product.name()),
-          product,
-          customer,
-          ProductCustomerException.Cause.ORDER_EXCEEDS_STOCK);
-    }
-
-    // NOTE : 상품 재고 수량은 실제 구매 때 업데이트 됩니다.
-    // // 상품 재고 수량 업데이트
-    // Product clone = new Product(
-    //     product.uuid(),
-    //     product.name(),
-    //     product.price(),
-    //     product.description(),
-    //     product.inStock() - orderAmount
-    // );
-    //
-    // for (final Category c : categories.values()) {
-    //   c.updateProduct(product.uuid(), product);
-    // }
 
     // 실제로 쇼핑카트에 상품을 추가
-    ShoppingCart cart = customerCarts.get(customer.id());
+    ShoppingCart cart = ensureCustomerCart(customer);
 
-    if (cart == null) {
-      cart = new ShoppingCart();
-      customerCarts.put(customer.id(), cart);
+    cart.putProduct(product, orderAmount, true);
+  }
+
+  public ProductCustomerException canChangeCartOrderAmount(
+      Product product, Customer customer, long orderAmount) {
+
+    // 새 주문 수량이 0 미만일 경우 에러를 돌려주기
+    if (orderAmount < 0) {
+      return new ProductCustomerException(
+          "주문 수량은 음수일 수 없습니다",
+          product,
+          customer,
+          ProductCustomerException.Reason.INVALID_ORDER_AMOUNT);
     }
 
-    cart.putProduct(product, orderAmount);
+    // 만약 카트에 담김 상품 량을 0으로 바꿀려고 할 경우 삭제 시도하기.
+    if (orderAmount == 0) {
+      return canDeleteProductFromCart(product, customer);
+    }
+
+    ProductCustomerException e;
+
+    if ((e = checkProductExist(product, customer)) != null) {
+      return e;
+    }
+    if ((e = checkCustomerExist(product, customer)) != null) {
+      return e;
+    }
+    if ((e = checkProductOutOfStock(product, customer)) != null) {
+      return e;
+    }
+    if ((e = checkProductInCart(product, customer)) != null) {
+      return e;
+    }
+    if ((e = checkOrderExceedsStock(product, customer, orderAmount, false)) != null) {
+      return e;
+    }
+
+    return null;
+  }
+
+  public void changeCartOrderAmount(Product product, Customer customer, long orderAmount)
+      throws ProductCustomerException {
+
+    // 만약 카트에 담김 상품 량을 0으로 바꿀려고 할 경우 삭제 시도하기.
+    if (orderAmount == 0) {
+      deleteProductFromCart(product, customer);
+      return;
+    }
+
+    // 체크
+    ProductCustomerException e = canChangeCartOrderAmount(product, customer, orderAmount);
+    if (e != null) {
+      throw e;
+    }
+
+    // 실제로 쇼핑카트 주문 수량 변경
+    ShoppingCart cart = ensureCustomerCart(customer);
+
+    cart.putProduct(product, orderAmount, false);
+  }
+
+  public ProductCustomerException canDeleteProductFromCart(Product product, Customer customer) {
+    ProductCustomerException e;
+
+    if ((e = checkProductExist(product, customer)) != null) {
+      return e;
+    }
+    if ((e = checkCustomerExist(product, customer)) != null) {
+      return e;
+    }
+    if ((e = checkProductInCart(product, customer)) != null) {
+      return e;
+    }
+
+    return null;
+  }
+
+  public void deleteProductFromCart(Product product, Customer customer)
+      throws ProductCustomerException {
+    // 체크
+    ProductCustomerException e = canDeleteProductFromCart(product, customer);
+    if (e != null) {
+      throw e;
+    }
+
+    ShoppingCart cart = ensureCustomerCart(customer);
+
+    cart.deleteEntry(product);
+  }
+
+  public ProductCustomerException canClearShoppingCart(Customer customer) {
+    ProductCustomerException e;
+
+    if ((e = checkCustomerExist(Product.NONE, customer)) != null) {
+      return e;
+    }
+
+    return null;
+  }
+
+  public void clearShoppingCart(Customer customer) throws ProductCustomerException {
+    // 체크
+    ProductCustomerException e = canClearShoppingCart(customer);
+    if (e != null) {
+      throw e;
+    }
+
+    ShoppingCart cart = ensureCustomerCart(customer);
+
+    cart.clear();
   }
 
   public void handlePurchase(Product product, Customer customer) {
@@ -209,6 +423,15 @@ public class CommerceSystem {
               return ap.get().name().compareTo(bp.get().name());
             })
         .collect(Collectors.toList());
+  }
+
+  private ShoppingCart ensureCustomerCart(Customer customer) {
+    ShoppingCart cart = customerCarts.get(customer.id());
+    if (cart == null) {
+      cart = new ShoppingCart();
+      customerCarts.put(customer.id(), cart);
+    }
+    return cart;
   }
 
   public void start() {

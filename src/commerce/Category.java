@@ -1,11 +1,6 @@
 package commerce;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 // TODO : Category class를 private으로 변경
 public class Category {
@@ -111,7 +106,7 @@ public class Category {
 
       productList.addAll(productMap.values());
 
-      productList.sort((a, b) -> a.name().compareTo(b.name()));
+      productList.sort(Comparator.comparing(Product::name));
       isProductListValid = true;
     }
   }
