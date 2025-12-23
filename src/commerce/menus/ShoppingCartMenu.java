@@ -19,7 +19,7 @@ public class ShoppingCartMenu implements Menu {
     this.prevMenu = prevMenu;
   }
 
-  private static record ProductAndEntry(Product product, ShoppingCartEntry entry) {}
+  private record ProductAndEntry(Product product, ShoppingCartEntry entry) {}
 
   private List<ProductAndEntry> cartEntries;
 
@@ -213,8 +213,8 @@ public class ShoppingCartMenu implements Menu {
     if (yesOrNo.value()) {
       boolean hadError = false;
 
-      List<Product> successProducts = new ArrayList<Product>();
-      List<Product> failedProducts = new ArrayList<Product>();
+      List<Product> successProducts = new ArrayList<>();
+      List<Product> failedProducts = new ArrayList<>();
 
       for (final ProductAndEntry entry : cartEntries) {
         try {
@@ -295,7 +295,7 @@ public class ShoppingCartMenu implements Menu {
   private String formatEntry(ProductAndEntry entry) {
     long entryPrice = entry.product().price() * entry.entry().orderAmount();
 
-    return entry.product().toMenuStringNoStock()
+    return entry.product().toMenuString()
         + String.format(" | %s개 | %s원", entry.entry().orderAmount(), entryPrice);
   }
 }

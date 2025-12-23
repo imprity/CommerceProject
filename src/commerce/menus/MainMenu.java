@@ -17,6 +17,8 @@ public class MainMenu implements Menu {
 
   @Override
   public Menu show(CommerceSystem cs, IO io) {
+    System.out.println("\n[메인메뉴]\n");
+
     List<IO.Choice> choices = new ArrayList<>();
 
     List<Category> categories = cs.getCategories();

@@ -6,7 +6,6 @@ import commerce.Customer;
 import commerce.IO;
 import commerce.Menu;
 import commerce.Product;
-import commerce.ShoppingCartEntry;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -95,23 +94,14 @@ public class ProductPurchaseMenu implements Menu {
     // 실제로 장바구니에 추가
     try {
       cs.addProductToCustomerCart(product.uuid(), customer, orderAmount.value());
+      System.out.println();
+      System.out.printf("상품 \"%s\" %s개를 장바구니에 추가했습니다.", product.name(), orderAmount.value());
+      System.out.println();
     } catch (CommerceSystem.ProductCustomerException e) {
       // ...저 위 뻘짓을 했는데도 에러가 났을경우 처리
       System.out.println(e.getMessage());
       return this;
     }
-
-    // TESTTESTTESTTESTTESTTESTTESTTEST
-    System.out.println();
-    for (final ShoppingCartEntry entry : cs.getCustomerShoppingCart(customer)) {
-      System.out.println(
-          cs.getProductWithUUID(entry.productUUID()).orElse(Product.NONE).toMenuString()
-              + " "
-              + entry.orderAmount()
-              + "개");
-    }
-    System.out.println();
-    // TESTTESTTESTTESTTESTTESTTESTTEST
 
     return this;
   }
